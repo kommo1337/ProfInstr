@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="ProfInst — локальный учёт инструмента у механиков">
+  <title>ProfInst — учёт инструмента</title>
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/pages.css">
+  <link rel="stylesheet" href="./css/ui.css">
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#eef3fa"/><stop offset=".22" stop-color="#8f9caf"/><stop offset=".43" stop-color="#ffffff"/><stop offset=".67" stop-color="#657287"/><stop offset=".86" stop-color="#dce5f2"/><stop offset="1" stop-color="#8996a9"/>
+      </linearGradient>
+      <linearGradient id="blueMetal" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#7bd7ff"/><stop offset=".35" stop-color="#1267f2"/><stop offset=".72" stop-color="#063a9c"/><stop offset="1" stop-color="#55b9ff"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <a class="brand" href="#home" data-nav="home" aria-label="ProfInst — на главную">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><path d="M20 3C15 11 7 17 7 25a13 13 0 0 0 26 0C33 17 25 11 20 3Z" fill="url(#blueMetal)"/><path d="M14 23c0-4 3-7 6-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".85"/></svg>
+      </span>
+      <span>ProfInst</span>
+    </a>
+    <nav class="main-nav" aria-label="Основная навигация">
+      <a class="active" href="#home" data-nav="home">Главная</a>
+      <a href="#tools" data-nav="tools">Инструменты</a>
+      <a href="#mechanics" data-nav="mechanics">Механики</a>
+      <a href="#operations" data-nav="operations">Операции</a>
+      <a href="#balances" data-nav="balances">Остатки</a>
+      <a href="#inventories" data-nav="inventories">Инвентаризации</a>
+      <a href="#documents" data-nav="documents">Документы</a>
+    </nav>
+    <div class="topbar-actions">
+      <span class="local-status"><i></i>Локальная база</span>
+      <button class="icon-button" id="helpButton" type="button" aria-label="Справка по работе" title="Справка по работе">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 1 1 3.8 1.9c-.9.6-1.5 1-1.5 2.1M12 16.5h.01"/></svg>
+      </button>
+      <div class="user-chip" aria-label="ProfInst">П</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-view" id="page-home" data-page="home">
+      <div class="hero">
+        <div class="hero-art parallax-tool-scene" id="parallaxScene" aria-hidden="true">
+          <div class="parallax-backlight"></div>
+          <svg class="parallax-orbit" viewBox="0 0 700 620"><ellipse cx="350" cy="310" rx="280" ry="142" transform="rotate(-24 350 310)" fill="none" stroke="rgba(22,120,238,.12)" stroke-width="1.2"/></svg>
+          <div class="parallax-layer rear-nut" data-depth="0.55"><img src="./assets/nut-master.webp" alt=""></div>
+          <div class="parallax-layer wrench-layer" data-depth="1"><img src="./assets/wrench-master.webp" alt=""><div class="model-light"></div></div>
+          <div class="parallax-layer front-nut" data-depth="1.65"><img src="./assets/nut-master.webp" alt=""></div>
+          <div class="parallax-lens-flare"></div>
+        </div>
+
+        <div class="hero-copy">
+          <div class="hero-kicker"><span>PROFINST</span> · локальный учёт инструмента</div>
+          <h1>ИНСТРУМЕНТ<br>НА УЧЁТЕ.<br><em>РАБОТА — В ПОТОКЕ.</em></h1>
+          <p class="hero-lead">Количество у каждого механика, история движения и инвентаризация без лишних действий.</p>
+          <div class="hero-notes">
+            <span><svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-8"/></svg>Без учёта склада</span>
+            <span><svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-8"/></svg>Работает офлайн</span>
+          </div>
+        </div>
+
+        <form class="quick-panel" id="operationForm" novalidate>
+          <div class="panel-head">
+            <div><span class="section-label">Быстрое действие</span><h2>Новая операция</h2></div>
+            <span class="kbd-hint">Ctrl + Enter</span>
+          </div>
+          <div class="segmented" role="group" aria-label="Вид операции" id="homeModeButtons">
+            <button class="mode-button active" type="button" data-mode="issue">Выдача</button>
+            <button class="mode-button" type="button" data-mode="return">Возврат</button>
+            <button class="mode-button" type="button" data-mode="write_off">Списание</button>
+            <button class="mode-button" type="button" data-mode="loss">Потеря</button>
+          </div>
+          <div class="form-group">
+            <div class="field-label"><span>Механик</span><small id="selectedMechanicHint">—</small></div>
+            <div class="mechanic-list" id="mechanicList"></div>
+          </div>
+          <div class="form-row">
+            <label class="field grow">
+              <span>Инструмент</span>
+              <select id="toolSelect" required></select>
+            </label>
+            <div class="field qty-field">
+              <span>Количество</span>
+              <div class="stepper">
+                <button type="button" id="qtyMinus" aria-label="Уменьшить количество">−</button>
+                <input id="quantityInput" type="number" value="1" min="1" step="1" required aria-label="Количество">
+                <button type="button" id="qtyPlus" aria-label="Увеличить количество">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-row date-row">
+            <label class="field grow">
+              <span>Дата операции</span>
+              <input id="dateInput" type="date" required>
+            </label>
+            <div class="balance-preview"><span>Сейчас у механика</span><strong id="currentBalance">—</strong></div>
+          </div>
+          <p class="form-error" id="homeOpError" hidden></p>
+          <button class="primary-button" id="submitOperation" type="submit">
+            <span id="submitLabel">Провести выдачу</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          </button>
+          <p class="form-footnote"><span class="info-dot">i</span>Отрицательный остаток разрешён: он выделяется красным и знаком «−».</p>
+        </form>
+
+        <div class="stats-strip" aria-label="Сводка">
+          <article class="stat-card stat-hands">
+            <div class="stat-top"><span class="stat-icon blue"><svg viewBox="0 0 24 24"><path d="M7 4h10v4H7zM4 8h16v12H4zM9 12h6"/></svg></span><small class="stat-badge"><i></i>УЧЁТ</small></div>
+            <div class="stat-value"><strong id="onHandsCount">0</strong><span>у механиков</span></div>
+            <div class="stat-bottom"><small>положительное учётное количество</small><button type="button" data-go-page="balances">Остатки <b>→</b></button></div>
+          </article>
+          <article class="stat-card stat-month">
+            <div class="stat-top"><span class="stat-icon pale"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 4v6m10-6v6M5 11h14v9H5z"/></svg></span><small class="stat-badge" id="monthBadge">МЕСЯЦ</small></div>
+            <div class="stat-value"><strong id="monthOpsCount">0</strong><span>операций</span></div>
+            <div class="stat-bottom"><small id="weekOpsHint">за последние 7 дней: 0</small><button type="button" data-go-page="operations">История <b>→</b></button></div>
+          </article>
+          <article class="stat-card negative-stat">
+            <div class="stat-top"><span class="stat-icon coral"><svg viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 9v5m0 2.5v.5"/></svg></span><small class="stat-badge alert-badge">КОНТРОЛЬ</small></div>
+            <div class="stat-value"><strong id="negativeCount">0</strong><span>отрицательных строк</span></div>
+            <div class="stat-bottom"><small>не блокируют операции</small><button type="button" id="showNegativeHome">Показать <b>→</b></button></div>
+          </article>
+          <article class="stat-card inventory-stat">
+            <div class="stat-top"><div class="mini-ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="17"/><circle class="ring-progress" id="draftRing" cx="22" cy="22" r="17" style="stroke-dashoffset:106.8"/></svg><b id="draftRingPercent">—</b></div><small class="stat-badge" id="draftCardBadge">ИНВЕНТАРИЗАЦИЯ</small></div>
+            <div class="stat-value inventory-value"><strong id="draftCardTitle">Нет черновика</strong><span id="draftCardSub">Можно начать проверку в любой день</span></div>
+            <div class="stat-bottom"><small id="draftCardCount">Черновики сохраняются автоматически</small><button type="button" id="draftCardAction">Открыть <b>→</b></button></div>
+          </article>
+        </div>
+      </div>
+
+      <div class="home-lower section-pad">
+        <div class="home-balance-summary" id="homeBalanceSummary"></div>
+        <div class="recent-activity">
+          <div class="recent-activity-head"><div><span class="section-label">Последние изменения</span><strong>Лента операций</strong></div><button class="text-button" type="button" data-go-page="operations">Вся история →</button></div>
+          <div class="recent-activity-list" id="activityList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section page-view" id="page-tools" data-page="tools" hidden>
+      <div class="section-heading catalog-title-row">
+        <div><h2>Инструменты</h2><p>Справочник наименований, единиц измерения, специнструмента и фотографий.</p></div>
+        <div class="heading-actions"><button class="primary-button" type="button" id="addToolButton">+ Добавить инструмент</button></div>
+      </div>
+      <div class="catalog-toolbar">
+        <label class="search-box catalog-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+          <input id="toolSearch" type="search" placeholder="Название инструмента…" aria-label="Поиск инструмента">
+        </label>
+        <div class="catalog-filter-chips" role="group" aria-label="Фильтр каталога">
+          <button class="active" type="button" data-catalog-filter="all">Все</button>
+          <button type="button" data-catalog-filter="special">Специнструмент</button>
+          <button type="button" data-catalog-filter="regular">Обычный</button>
+          <button type="button" data-catalog-filter="negative">С минусом</button>
+        </div>
+        <label class="sort-select"><span>Сортировка</span><select id="catalogSort" aria-label="Сортировка каталога"><option value="name">По названию А–Я</option><option value="total">По общему количеству</option><option value="nonzero">По числу механиков</option><option value="negative">Сначала отрицательные</option><option value="special">Сначала специнструмент</option></select></label>
+        <div class="catalog-view-switch" role="group" aria-label="Вид каталога">
+          <button class="active" type="button" data-catalog-view="list">Список</button>
+          <button type="button" data-catalog-view="cards">Фото</button>
+        </div>
+        <div class="catalog-status-line"><span id="catalogResultCount">Найдено 0 позиций</span><button type="button" id="resetCatalogFilters">Сбросить фильтры</button></div>
+      </div>
+      <div class="catalog-workspace" id="toolsGrid"></div>
+    </section>
+
+    <section class="section page-view" id="page-mechanics" data-page="mechanics" hidden>
+      <div class="section-heading">
+        <div><h2>Механики</h2><p>Добавление, переименование и скрытие. Скрытые механики сохраняют историю и остатки.</p></div>
+        <div class="heading-actions"><button class="primary-button" type="button" id="addMechanicButton">+ Добавить механика</button></div>
+      </div>
+      <div class="panel-toolbar">
+        <label class="search-box"><input id="mechanicSearch" type="search" placeholder="Поиск по ФИО…" aria-label="Поиск механика"></label>
+        <label class="check-label"><input type="checkbox" id="showHiddenMechanics"> Показать скрытых</label>
+        <div class="catalog-status-line"><span id="mechanicCountLine">—</span><button type="button" id="resetMechanicFilters">Сбросить фильтры</button></div>
+      </div>
+      <div class="mechanics-grid" id="mechanicsGrid"></div>
+    </section>
+
+    <section class="section page-view" id="page-operations" data-page="operations" hidden>
+      <div class="section-heading">
+        <div><h2>Операции</h2><p>Проведение выдачи, возврата, списания и потери. Полная история с отменой ошибочных операций.</p></div>
+      </div>
+      <div class="workspace-panel operation-composer">
+        <div class="workspace-panel-head"><div><span class="section-label">Проведение</span><strong>Новая операция с инструментом</strong></div><button class="text-button" type="button" data-go-page="mechanics">Механики →</button></div>
+        <form id="sectionOperationForm" class="inline-op-form" novalidate>
+          <div class="form-row"><label class="field grow"><span>Вид операции</span><select id="sectionOpKind"><option value="issue">Выдача (+N)</option><option value="return">Возврат (−N)</option><option value="write_off">Списание (−N)</option><option value="loss">Потеря (−N)</option></select></label>
+          <label class="field grow"><span>Механик</span><select id="sectionOpMechanic" required></select></label>
+          <label class="field grow"><span>Инструмент</span><select id="sectionOpTool" required></select></label>
+          <label class="field compact-w"><span>Количество</span><input id="sectionOpQty" type="number" min="1" step="1" value="1" required></label>
+          <label class="field compact-w"><span>Дата операции</span><input id="sectionOpDate" type="date" required></label></div>
+          <div class="inline-op-actions"><button class="primary-button" type="submit">Провести операцию</button><p class="form-error" id="sectionOpError" hidden></p></div>
+        </form>
+      </div>
+
+      <div class="panel-toolbar operations-filters">
+        <div class="filters-grid">
+          <label class="field"><span>Поиск по инструменту или ФИО</span><input id="opSearch" type="search" placeholder="Название или ФИО…"></label>
+          <label class="field"><span>Дата с</span><input id="opDateFrom" type="date"></label>
+          <label class="field"><span>Дата по</span><input id="opDateTo" type="date"></label>
+          <label class="field"><span>Механик</span><select id="opMechanicFilter"></select></label>
+          <label class="field"><span>Инструмент</span><select id="opToolFilter"></select></label>
+          <label class="field"><span>Сортировка</span><select id="opSortBy"><option value="createdAt">По дате внесения</option><option value="operationDate">По дате операции</option><option value="mechanic">По механику</option><option value="tool">По инструменту</option><option value="quantity">По количеству</option><option value="kind">По виду</option></select></label>
+          <label class="field compact-sort-dir"><span>Порядок</span><select id="opSortDir"><option value="desc">Сначала новые / больше</option><option value="asc">Сначала старые / меньше</option></select></label>
+        </div>
+        <div class="filter-chips-row" role="group" aria-label="Виды операций">
+          <span class="filter-caption">Виды:</span>
+          <button type="button" class="filter-chip active" data-op-kind="issue">Выдача</button>
+          <button type="button" class="filter-chip active" data-op-kind="return">Возврат</button>
+          <button type="button" class="filter-chip active" data-op-kind="write_off">Списание</button>
+          <button type="button" class="filter-chip active" data-op-kind="loss">Потеря</button>
+          <label class="check-label"><input type="checkbox" id="opIncludeCancelled" checked> Показывать отменённые</label>
+          <button type="button" class="text-button" id="resetOperationFilters">Сбросить фильтры</button>
+          <span class="active-filter-summary" id="opActiveFilterSummary"></span>
+        </div>
+      </div>
+
+      <div class="workspace-panel">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr>
+              <th>Дата операции</th><th>Вид</th><th>Механик</th><th>Инструмент и ед.</th><th class="num">Количество</th><th>Статус</th><th>Внесена</th><th class="num">Действие</th>
+            </tr></thead>
+            <tbody id="operationsTableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer-bar"><span id="operationsTotalText">Всего: 0</span><div class="pagination"><button class="secondary-button" type="button" id="opPrevPage">← Назад</button><span id="opPageInfo">Стр. 1</span><button class="secondary-button" type="button" id="opNextPage">Вперёд →</button></div></div>
+      </div>
+    </section>
+
+    <section class="section page-view" id="page-balances" data-page="balances" hidden>
+      <div class="section-heading balances-heading">
+        <div><h2>Остатки у механиков</h2><p>Учётное количество по операциям. Склад и свободный остаток не рассчитываются.</p></div>
+      </div>
+      <div class="panel-toolbar balances-toolbar">
+        <div class="filters-grid balances-filters-grid">
+          <label class="field"><span>Остатки на дату (пусто — текущие)</span><input type="date" id="balanceDateFilter"></label>
+          <label class="field"><span>Представление</span><select id="balanceViewMode"><option value="byMechanic">По механикам</option><option value="byTool">По инструменту</option><option value="matrix">Сводная таблица</option></select></label>
+          <label class="field"><span>Механик</span><select id="balanceMechFilter"></select></label>
+          <label class="field"><span>Поиск по инструменту</span><input type="search" id="balanceSearch" placeholder="Название…"></label>
+        </div>
+        <div class="filter-chips-row">
+          <label class="check-label"><input type="checkbox" id="balanceIncludeZero"> Показывать нулевые остатки</label>
+          <label class="check-label"><input type="checkbox" id="balanceOnlyNegative"> Только отрицательные</label>
+          <button type="button" class="secondary-button small-btn" id="balanceTodayButton">Текущие остатки</button>
+          <button type="button" class="text-button" id="resetBalanceFilters">Сбросить фильтры</button>
+        </div>
+        <div class="unit-totals-bar" id="balanceTotalsBar"></div>
+      </div>
+      <div id="balancesWorkspace"></div>
+    </section>
+
+    <section class="section page-view" id="page-inventories" data-page="inventories" hidden>
+      <div id="inventoriesListView">
+        <div class="section-heading">
+          <div><h2>Инвентаризации</h2><p>Одна общая ведомость по всем механикам. Расхождения не меняют учёт автоматически.</p></div>
+          <div class="heading-actions"><button class="primary-button" type="button" id="createInventoryButton">+ Новая инвентаризация</button></div>
+        </div>
+        <div class="panel-toolbar">
+          <div class="segmented-inline" role="group" aria-label="Фильтр статуса инвентаризации">
+            <button type="button" class="active" data-inv-status="draft">Черновики</button>
+            <button type="button" data-inv-status="closed">Закрытые</button>
+            <button type="button" data-inv-status="all">Все</button>
+          </div>
+          <div class="catalog-status-line"><span id="inventoriesCountText"></span></div>
+        </div>
+        <div class="workspace-panel table-scroll">
+          <table class="data-table">
+            <thead><tr><th>Дата инвентаризации</th><th>Статус</th><th>Заполнение</th><th>Срез учёта</th><th>Закрыта</th><th class="num">Действия</th></tr></thead>
+            <tbody id="inventoriesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="inventoryDetailView" hidden>
+        <div class="inv-detail-head">
+          <button type="button" class="text-button" id="backToInventories">← К списку инвентаризаций</button>
+          <div class="inv-detail-title-row"><div><span class="section-label" id="invDetailKicker">Инвентаризация</span><h2 id="invDetailTitle">—</h2></div><div class="heading-actions" id="invDetailActions"></div></div>
+          <div class="inv-meta-strip" id="invMetaStrip"></div>
+        </div>
+        <div class="inv-summary-cards" id="invSummaryCards"></div>
+        <div class="panel-toolbar" id="invLinesToolbar">
+          <div class="filters-grid inv-filter-grid">
+            <label class="field"><span>Поиск</span><input type="search" id="invLineSearch" placeholder="Инструмент или ФИО…"></label>
+            <label class="field"><span>Механик</span><select id="invLineMechanicFilter"></select></label>
+          </div>
+          <div class="filter-chips-row">
+            <label class="check-label"><input type="checkbox" id="invOnlyDiscrepancy"> Только расхождения</label>
+            <label class="check-label"><input type="checkbox" id="invOnlyUnfilled"> Только незаполненные</label>
+            <button type="button" class="text-button" id="invResetLineFilters">Сбросить фильтры</button>
+            <span class="inv-progress-line" id="invProgressLine"></span>
+          </div>
+          <p class="form-error" id="invDetailError" hidden></p>
+        </div>
+        <div class="workspace-panel table-scroll">
+          <table class="data-table inv-lines-table">
+            <thead><tr><th style="width:18%">Механик</th><th>Наименование инструмента</th><th>Ед.</th><th class="num">Учёт</th><th style="width:130px">Факт</th><th class="num">Расхождение</th><th></th></tr></thead>
+            <tbody id="inventoryLinesBody"></tbody>
+          </table>
+        </div>
+        <div class="inv-bottom-bar" id="invBottomBar"></div>
+      </div>
+    </section>
+
+    <section class="section page-view" id="page-documents" data-page="documents" hidden>
+      <div class="section-heading">
+        <div><h2>Документы</h2><p>Три печатные формы: живой предпросмотр, печать через Windows и экспорт в PDF.</p></div>
+        <span class="print-note">A4 · кириллица · строки подписей</span>
+      </div>
+      <div class="doc-picker-grid" id="docPickerGrid">
+        <article class="doc-card active" data-doc-kind="tool_statement"><div class="doc-sheet"><span></span><i></i><i></i><i></i><div></div></div><div><h3>Ведомость инструмента<br>у механиков</h3><p>Текущее учётное количество в разрезе механиков.</p></div></article>
+        <article class="doc-card featured" data-doc-kind="inventory_statement"><div class="doc-sheet blue-sheet"><span></span><i></i><i></i><i></i><div></div></div><div><h3>Ведомость<br>инвентаризации</h3><p>Учёт, факт и расхождение в одной понятной форме.</p></div></article>
+        <article class="doc-card" data-doc-kind="discrepancy_act"><div class="doc-sheet coral-sheet"><span></span><i></i><i></i><i></i><div></div></div><div><h3>Акт<br>расхождений</h3><p>Только недостачи и излишки выбранной инвентаризации.</p></div></article>
+      </div>
+      <div class="doc-workspace">
+        <aside class="doc-params-panel">
+          <h3 id="docParamsTitle">Параметры ведомости</h3>
+          <div id="docParamsBody"></div>
+          <div class="doc-export-result" id="docExportResult" hidden></div>
+        </aside>
+        <div class="doc-preview-panel">
+          <div class="doc-preview-toolbar">
+            <div><strong id="docPreviewTitle">Предпросмотр</strong><span id="docPreviewBadge" class="doc-status-badge" hidden></span></div>
+            <div class="heading-actions">
+              <button type="button" class="secondary-button" id="refreshDocPreview">Обновить</button>
+              <button type="button" class="secondary-button" id="printDocButton">Печать</button>
+              <button type="button" class="primary-button" id="exportPdfButton">Сохранить в PDF</button>
+            </div>
+          </div>
+          <div class="doc-draft-banner" id="docDraftBanner" hidden></div>
+          <iframe id="docPreviewFrame" class="doc-preview-frame" sandbox="" title="Предпросмотр документа"></iframe>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a class="brand" href="#home" data-nav="home"><span class="brand-mark"><svg viewBox="0 0 40 40"><path d="M20 3C15 11 7 17 7 25a13 13 0 0 0 26 0C33 17 25 11 20 3Z" fill="url(#blueMetal)"/></svg></span><span>ProfInst</span></a>
+    <p>ProfInst 1.0 · данные хранятся в локальной базе SQLite на этом компьютере</p>
+    <button class="text-button" type="button" id="dataLocationButton">Где хранятся данные</button>
+  </footer>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <section class="modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="modal-header"><div><span class="section-label" id="modalKicker">PROFINST</span><h2 id="modalTitle">Заголовок</h2></div><button class="icon-button" id="modalClose" type="button" aria-label="Закрыть">×</button></header>
+      <div class="modal-content" id="modalContent"></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop confirm-backdrop" id="confirmBackdrop" hidden>
+    <section class="modal confirm-modal" id="confirmBox" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <header class="modal-header"><div><span class="section-label">ПОДТВЕРЖДЕНИЕ</span><h2 id="confirmTitle">Подтвердите действие</h2></div></header>
+      <div class="modal-content"><p class="confirm-text" id="confirmMessage"></p><div class="modal-actions end-actions"><button class="secondary-button" type="button" id="confirmCancel">Отмена</button><button class="primary-button" type="button" id="confirmOk">Подтвердить</button></div></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop lightbox-backdrop" id="lightboxBackdrop" hidden>
+    <figure class="lightbox-figure"><img id="lightboxImg" src="" alt="Увеличенная фотография инструмента"><figcaption id="lightboxCaption"></figcaption><button class="icon-button lightbox-close" id="lightboxClose" type="button" aria-label="Закрыть просмотр">×</button></figure>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-check" id="toastCheck">✓</span><div><strong id="toastTitle">Готово</strong><p id="toastText"></p></div><button type="button" id="toastUndo">Отменить</button>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "profinst-design",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Утверждённая дизайн-концепция ProfInst для разработки в VS Code",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs"
+  }
+}

@@ -1,0 +1,56 @@
+@font-face{font-family:Manrope;src:url('../assets/fonts/manrope-400.ttf') format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:Manrope;src:url('../assets/fonts/manrope-500.ttf') format('truetype');font-weight:500;font-display:swap}
+@font-face{font-family:Manrope;src:url('../assets/fonts/manrope-600.ttf') format('truetype');font-weight:600;font-display:swap}
+@font-face{font-family:Manrope;src:url('../assets/fonts/manrope-700.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:Manrope;src:url('../assets/fonts/manrope-800.ttf') format('truetype');font-weight:800;font-display:swap}
+
+:root{
+  --blue-primitive:oklch(.57 .235 260);
+  --blue-bright:oklch(.68 .18 235);
+  --ink-primitive:oklch(.2 .025 260);
+  --surface:oklch(1 0 0);
+  --surface-soft:oklch(.975 .008 245);
+  --surface-blue:oklch(.96 .025 252);
+  --ink:var(--ink-primitive);
+  --ink-soft:oklch(.46 .025 255);
+  --ink-faint:oklch(.6 .02 255);
+  --blue:var(--blue-primitive);
+  --blue-dark:oklch(.43 .19 260);
+  --cyan:var(--blue-bright);
+  --line:oklch(.91 .012 250);
+  --line-strong:oklch(.85 .025 250);
+  --coral:oklch(.58 .2 28);
+  --coral-soft:oklch(.96 .03 28);
+  --green:oklch(.55 .14 155);
+  --r-sm:12px;--r-md:20px;--r-lg:28px;--r-xl:36px;
+  --shadow-sm:0 8px 28px rgba(17,65,145,.06);
+  --shadow-md:0 24px 65px rgba(21,68,152,.11),0 2px 8px rgba(16,50,110,.05);
+  --ease:cubic-bezier(.2,.75,.25,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:96px}
+body{margin:0;background:var(--surface);color:var(--ink);font-family:Manrope,'Segoe UI',sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+.svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(25,126,255,.28);outline-offset:3px}
+[hidden]{display:none!important}
+
+.topbar{height:84px;padding:0 clamp(24px,4vw,80px);display:flex;align-items:center;gap:36px;border-bottom:1px solid rgba(17,74,158,.08);background:rgba(255,255,255,.91);backdrop-filter:blur(18px);position:sticky;top:0;z-index:30}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:23px;letter-spacing:-.055em;white-space:nowrap}
+.brand-mark{width:34px;height:38px;display:grid;place-items:center}
+.brand-mark svg{width:100%;height:100%}
+.main-nav{display:flex;align-items:center;gap:4px;margin-left:20px}
+.main-nav a{padding:10px 14px;border-radius:99px;font-size:14px;font-weight:600;color:var(--ink-soft);white-space:nowrap;transition:background .2s,color .2s,transform .2s}
+.main-nav a:hover{background:var(--surface-blue);color:var(--blue);transform:translateY(-1px)}
+.main-nav a.active{background:var(--surface-blue);color:var(--blue)}
+.topbar-actions{margin-left:auto;display:flex;align-items:center;gap:12px}
+.local-status{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink-soft);margin-right:6px}
+.local-status i{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 0 4px rgba(34,174,114,.1)}
+.icon-button{width:40px;height:40px;border:1px solid var(--line);background:#fff;border-radius:50%;display:grid;place-items:center;transition:transform .2s,border-color .2s,color .2s;font-size:24px;line-height:1}
+.icon-button svg{width:20px;height:20px}
+.icon-button:hover{transform:rotate(6deg) scale(1.04);border-color:#8abaff;color:var(--blue)}
+.user-chip{width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 6px 16px rgba(13,101,237,.2)}

@@ -1,0 +1,15 @@
+/target/
+/src-tauri/target/
+/src-tauri/gen/schemas/
+node_modules/
+dist/
+*.log
+server.log
+/tmp/
+/samples-test/
+/playwright-report/
+/test-results/
+.playwright-mcp/
+check_env.ps1
+check_wv.ps1
+/src-tauri/tauri.conf.json.bak

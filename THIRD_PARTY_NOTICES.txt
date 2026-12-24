@@ -1,0 +1,42 @@
+ProfInst — сторонние компоненты и лицензии
+==========================================
+
+1. Шрифт Manrope
+----------------
+Copyright 2018–2023 The Manrope Project Authors.
+Используется по лицензии SIL Open Font License 1.1.
+Лицензия и исходный проект: https://github.com/sharanda/manrope
+
+2. Иллюстрации
+--------------
+Трёхмерные изображения инструмента (wrench-master.webp, nut-master.webp)
+подготовлены специально для дизайн-концепции ProfInst.
+SVG-иллюстрации-плейсхолдеры инструментов создаются встроенным кодом src/js/tool-art.js.
+
+3. Rust-библиотеки (Cargo)
+-------------------------
+Проект использует следующие пакеты crates.io и их транзитивные зависимости.
+Большинство библиотек Rust-экосистемы распространяются на условиях двойной лицензии
+MIT OR Apache-2.0 (тексты лицензий поставляются с каждым пакетом в каталоге
+~/.cargo/registry/src/<registry>/<package>/):
+
+- tauri, tauri-build, tauri-runtime, tauri-runtime-wry, wry, tauri-utils, tauri-codegen,
+  tauri-macros — MIT OR Apache-2.0 (https://github.com/tauri-apps/tauri);
+- serde, serde_derive, serde_json — MIT OR Apache-2.0;
+- rusqlite, libsqlite3-sys — MIT (SQLite core — Public Domain, https://www.sqlite.org/copyright.html);
+- chrono — MIT OR Apache-2.0;
+- thiserror — MIT OR Apache-2.0;
+- uuid — Apache-2.0 OR MIT;
+- tracing, tracing-subscriber, tracing-appender, tracing-core — MIT OR Apache-2.0;
+- rfd — MIT OR Apache-2.0 (https://github.com/PolyMeilex/rfd);
+- base64 — MIT OR Apache-2.0;
+- url, urlencoding — MIT OR Apache-2.0;
+- webview2-com, webview2-com-sys, webview2-com-macros — MIT OR Apache-2.0;
+- windows, windows-core и пакеты windows-rs — MIT OR Apache-2.0 (Microsoft).
+
+4. Платформенные компоненты Microsoft
+-----------------------------------
+Для работы интерфейса используется Microsoft Edge WebView2 Runtime.
+Полный офлайн-установщик WebView2 встраивается в установщик ProfInst по правилам
+распространения Microsoft Evergreen Standalone Installer (условия лицензии Microsoft
+Edge WebView2 Runtime принимаются при установке). Программа не модифицирует WebView2.

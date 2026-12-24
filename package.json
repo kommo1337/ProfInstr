@@ -1,0 +1,15 @@
+{
+  "name": "profinst",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ProfInst — локальный учёт инструмента у механиков (Tauri 2 + SQLite)",
+  "scripts": {
+    "tauri": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msvc.ps1 npx.cmd tauri",
+    "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msvc.ps1 npx.cmd tauri dev",
+    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msvc.ps1 npx.cmd tauri build",
+    "test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msvc.ps1 cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.8.0"
+  }
+}

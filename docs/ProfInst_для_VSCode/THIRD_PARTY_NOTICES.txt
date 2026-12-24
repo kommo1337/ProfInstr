@@ -1,0 +1,7 @@
+Manrope font — Copyright 2018–2023 The Manrope Project Authors
+Используется по лицензии SIL Open Font License 1.1.
+Лицензия и исходный проект: https://github.com/sharanda/manrope
+
+Трёхмерные изображения инструмента (wrench-master.webp, nut-master.webp)
+подготовлены специально для дизайн-концепции ProfInst.
+Остальные иллюстрации инструмента создаются встроенными SVG в script.js.
