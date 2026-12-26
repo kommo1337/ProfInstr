@@ -144,6 +144,7 @@ fn main() {
     let _ = fs::create_dir_all(&tmp_dir);
 
     tauri::Builder::default()
+        .manage(profinst_lib::pdf::PdfRenderState::default())
         .setup(move |app| {
             if let Some(main) = app.get_webview_window("main") {
                 let _ = main.hide();

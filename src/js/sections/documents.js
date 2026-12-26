@@ -12,6 +12,8 @@ export function createDocumentsSection(app) {
     discrepancy_act: { inventoryId: null, mechanicChoice: 'all' },
   };
   let previewTimer = null;
+  let previewSeq = 0;
+  let sectionActive = false;
   let lastFileName = '';
   let lastRequestArgs = null;
   let paramsRenderedFor = null;
@@ -117,27 +119,42 @@ export function createDocumentsSection(app) {
     };
   }
 
+  function clearPreviewContent() {
+    const frame = $('#docPreviewFrame');
+    if (!frame) return;
+    frame.removeAttribute('srcdoc');
+    frame.src = 'about:blank';
+  }
+
   function schedulePreview() {
+    previewSeq += 1;
     clearTimeout(previewTimer);
-    previewTimer = setTimeout(loadPreview, 180);
+    previewTimer = setTimeout(() => {
+      previewTimer = null;
+      loadPreview();
+    }, 180);
   }
 
   async function loadPreview() {
+    previewSeq += 1;
+    const seq = previewSeq;
+    clearTimeout(previewTimer);
+    previewTimer = null;
     const args = buildRequestArgs();
     lastRequestArgs = args;
     $('#docPreviewTitle').textContent = kindTitles[activeKind];
     $('#docExportResult').hidden = true;
+    const frame = $('#docPreviewFrame');
     if (activeKind !== 'tool_statement' && !args.inventoryId) {
-      $('#docPreviewFrame').srcdoc = `<body style="font-family:Manrope,Arial,sans-serif;padding:40px;color:#172033"><h3 style="margin:0 0 10px">Выберите инвентаризацию</h3><p style="color:#647189">Создайте инвентаризацию в разделе «Инвентаризации» или выберите существующую в панели параметров слева.</p></body>`;
+      frame.srcdoc = `<body style="font-family:Manrope,Arial,sans-serif;padding:40px;color:#172033"><h3 style="margin:0 0 10px">Выберите инвентаризацию</h3><p style="color:#647189">Создайте инвентаризацию в разделе «Инвентаризации» или выберите существующую в панели параметров слева.</p></body>`;
       $('#docDraftBanner').hidden = true;
       $('#docPreviewBadge').hidden = true;
       return;
     }
 
-    const frame = $('#docPreviewFrame');
     try {
-      const res = await invokeCommand('render_document_html', args);
-      if (lastRequestArgs !== args) return;
+      const res = await invokeCommand('render_document_preview', args);
+      if (seq !== previewSeq || !sectionActive) return;
       lastFileName = res.fileName;
       frame.srcdoc = res.html;
       const inv = args.inventoryId ? inventoriesCache.find(i => i.id === Number(args.inventoryId)) : null;
@@ -157,6 +174,7 @@ export function createDocumentsSection(app) {
         banner.hidden = true;
       }
     } catch (err) {
+      if (seq !== previewSeq || !sectionActive) return;
       frame.srcdoc = `<body style="font-family:Manrope,Arial,sans-serif;padding:36px;color:#b6382b"><h3 style="margin-top:0">Не удалось сформировать предпросмотр</h3><p>${esc(err.message || 'Повторите попытку.')}</p></body>`;
     }
   }
@@ -175,7 +193,7 @@ export function createDocumentsSection(app) {
     const resultBox = $('#docExportResult');
     resultBox.hidden = true;
     try {
-      const args = lastRequestArgs || buildRequestArgs();
+      const args = buildRequestArgs();
       const res = await invokeCommand('export_document_pdf', { ...args, targetPath: null });
       resultBox.innerHTML = `
         <div class="export-success-card">
@@ -204,11 +222,16 @@ export function createDocumentsSection(app) {
     const btn = $('#printDocButton');
     btn.disabled = true;
     try {
-      const args = lastRequestArgs || buildRequestArgs();
+      const args = buildRequestArgs();
       await invokeCommand('print_document', args);
-      showToast('Макет отправлен в диалог печати', 'Проверьте настройки принтера в открывшемся окне печати Windows (формат A4, фоновая печать включена).');
+      showToast('Диалог печати открыт', 'Проверьте настройки принтера в открывшемся окне печати Windows (формат A4, фоновая печать включена).');
     } catch (err) {
-      showToast('Печать не запущена', err.message || 'Повторите попытку.', { isError: true });
+      const msg = err.message || 'Повторите попытку.';
+      if (/Диалог печати уже открыт/i.test(msg)) {
+        showToast('Диалог печати уже открыт', 'Завершите или отмените текущий диалог печати либо закройте окно печати.', { isError: false });
+      } else {
+        showToast('Печать не запущена', msg, { isError: true });
+      }
     } finally {
       btn.disabled = false;
     }
@@ -224,12 +247,22 @@ export function createDocumentsSection(app) {
     void isDesktop;
   }
 
+  async function leave() {
+    sectionActive = false;
+    previewSeq += 1;
+    clearTimeout(previewTimer);
+    previewTimer = null;
+    clearPreviewContent();
+  }
+
   async function enter(params = {}) {
+    sectionActive = true;
     try {
       await loadInventories();
     } catch (err) {
       showToast('Ошибка списка инвентаризаций', err.message, { isError: true });
     }
+    if (!sectionActive || app.currentPage !== 'documents') return;
     if (params.kind && kindTitles[params.kind]) {
       activeKind = params.kind;
       if (params.inventoryId) {
@@ -248,5 +281,5 @@ export function createDocumentsSection(app) {
     await loadPreview();
   }
 
-  return { init, render: () => {}, enter };
+  return { init, render: () => {}, enter, leave };
 }

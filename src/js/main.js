@@ -42,13 +42,23 @@ function notifyDataChanged() {
   if (current?.reload) current.reload();
 }
 
+let navigationSeq = 0;
+
 async function navigate(pageId, params = {}) {
   if (!PAGE_IDS.includes(pageId)) pageId = 'home';
+  const navSeq = ++navigationSeq;
   const prev = app.currentPage;
-  app.currentPage = pageId;
-  if (prev !== pageId && prev === 'inventories') {
-    try { await app.sections.inventories.flushAllSaves(); } catch {}
+  if (prev !== pageId) {
+    if (prev === 'inventories') {
+      try { await app.sections.inventories.flushAllSaves(); } catch {}
+    }
+    const prevSection = app.sections[prev];
+    if (prevSection?.leave) {
+      try { await prevSection.leave(); } catch (err) { console.error('Ошибка очистки раздела', prev, err); }
+    }
   }
+  if (navSeq !== navigationSeq) return;
+  app.currentPage = pageId;
 
   $$('.page-view').forEach(sec => { sec.hidden = sec.dataset.page !== pageId; });
   $$('.main-nav a[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === pageId));

@@ -395,7 +395,17 @@ fn render_card(card: &SummaryCard, index: usize) -> String {
     )
 }
 
+const PREVIEW_CSP: &str = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'";
+
 pub fn render_document_html(model: &DocumentModel) -> String {
+    render_document_html_with_mode(model, false)
+}
+
+pub fn render_document_preview_html(model: &DocumentModel) -> String {
+    render_document_html_with_mode(model, true)
+}
+
+fn render_document_html_with_mode(model: &DocumentModel, preview: bool) -> String {
     let mut body = String::new();
     body.push_str(&format!(
         "<main class=\"doc\"><div class=\"topline\"><div class=\"brand\"><span class=\"brand-mark\"></span>ProfInst</div><div class=\"form-code\">{}</div></div>",
@@ -555,11 +565,22 @@ pub fn render_document_html(model: &DocumentModel) -> String {
     body.push_str("<div class=\"sign-foot\"><span>Фамилия, инициалы и личная подпись</span><span>Дата подписания: «___» __________ 202__ г.</span></div></div></main>");
 
     let css_title = model.title.replace('\\', "\\\\").replace('"', "\\\"");
+    let running_header = if preview {
+        String::new()
+    } else {
+        format!("@page{{@top-right{{content:\"{}\";font:600 7.2pt Manrope;color:#778398}}}}@page:first{{@top-right{{content:none}}}}", css_title)
+    };
+    let csp_meta = if preview {
+        format!("<meta http-equiv=\"Content-Security-Policy\" content=\"{PREVIEW_CSP}\">")
+    } else {
+        String::new()
+    };
     format!(
-        "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>{}</title><style>{}@page{{@top-right{{content:\"{}\";font:600 7.2pt Manrope;color:#778398}}}}@page:first{{@top-right{{content:none}}}}</style></head><body class=\"{}\">{}</body></html>",
+        "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\">{}<title>{}</title><style>{}{}</style></head><body class=\"{}\">{}</body></html>",
+        csp_meta,
         esc(&model.title),
         embedded_css(),
-        css_title,
+        running_header,
         if model.kind == "discrepancy_act" { "act" } else { "" },
         body
     )

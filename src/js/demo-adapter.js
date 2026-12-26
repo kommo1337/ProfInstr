@@ -397,6 +397,7 @@ export async function demoInvoke(command, p = {}) {
       return normalizeInvOut(inv);
     }
     case 'render_document_html': return buildDocHtml(p);
+    case 'render_document_preview': return buildDocHtml(p);
     case 'get_document_data': {
       const r = buildDocHtml(p);
       return { kind: p.kind, title: r.title, htmlPreview: r.html };

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use profinst_lib::db::open_connection;
-use profinst_lib::documents::{get_document_data, render_document_html};
+use profinst_lib::documents::{get_document_data, render_document_html, render_document_preview_html};
 use profinst_lib::domain::inventory::{
     add_inventory_line, close_inventory, create_inventory, get_inventory, list_inventories,
     recalculate_inventory, remove_inventory_line, update_inventory_actual,
@@ -618,4 +618,31 @@ fn list_operations_filters_kinds_search_and_period() {
     })
     .unwrap();
     assert_eq!(sorted.items[0].quantity, 3);
+}
+
+#[test]
+fn preview_html_adds_csp_keeps_body_and_escapes_user_text() {
+    let mut conn = mem();
+    let m1 = create_mechanic(&mut conn, "Смирнов <b>Тест</b>").unwrap();
+    let t1 = create_tool(&mut conn, "<script>alert(1)</script><img src=x>", "шт.", true).unwrap();
+    create_operation(&mut conn, "issue", t1.id, m1.id, 2, "2026-12-01", None).unwrap();
+
+    let model = get_document_data(&conn, &doc_query("tool_statement", None)).unwrap();
+    let pdf_html = render_document_html(&model);
+    let preview_html = render_document_preview_html(&model);
+
+    assert!(!pdf_html.contains("Content-Security-Policy"), "PDF HTML не получает meta CSP предпросмотра");
+    assert!(preview_html.contains("http-equiv=\"Content-Security-Policy\""));
+    for directive in ["default-src 'none'", "script-src 'none'", "style-src 'unsafe-inline'", "font-src data:", "img-src data:", "base-uri 'none'", "form-action 'none'"] {
+        assert!(preview_html.contains(directive), "нет CSP-директивы {directive}");
+    }
+
+    let main_start = "<main class=\"doc\">";
+    let pdf_body = &pdf_html[pdf_html.find(main_start).unwrap()..=pdf_html.rfind("</main>").unwrap() + "</main>".len() - 1];
+    let preview_body = &preview_html[preview_html.find(main_start).unwrap()..=preview_html.rfind("</main>").unwrap() + "</main>".len() - 1];
+    assert_eq!(pdf_body, preview_body, "тело документа в PDF и предпросмотре совпадает");
+
+    assert!(!preview_html.contains("<script>") && !preview_html.contains("<img src=x>"));
+    assert!(preview_html.contains("&lt;script&gt;") && preview_html.contains("&lt;img src=x&gt;"));
+    assert!(preview_html.contains("data:font/ttf;base64,"));
 }

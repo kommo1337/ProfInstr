@@ -13,6 +13,8 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(pdf::PdfRenderState::default())
+        .manage(pdf::PrintState::default())
         .setup(|app| {
             let app_data_dir = std::env::var_os("PROFINST_DATA_DIR")
                 .map(std::path::PathBuf::from)
@@ -60,6 +62,7 @@ pub fn run() {
             commands::close_inventory,
             commands::get_document_data,
             commands::render_document_html,
+            commands::render_document_preview,
             commands::export_document_pdf,
             commands::print_document,
             commands::open_file_location

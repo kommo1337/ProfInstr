@@ -7,7 +7,10 @@ use serde_json::Value;
 use tauri::{AppHandle, State};
 
 use crate::db::{run_db, AppState};
-use crate::documents::{get_document_data as build_doc_model, render_document_html as build_html};
+use crate::documents::{
+    get_document_data as build_doc_model, render_document_html as build_html,
+    render_document_preview_html as build_preview_html,
+};
 use crate::domain::{days_ago_iso, month_label_ru, month_prefix, today_iso};
 use crate::domain::{inventory as inv_domain, mechanics as mech_domain, operations as op_domain, tools as tool_domain};
 use crate::error::AppError;
@@ -408,6 +411,31 @@ pub async fn render_document_html(
     run_db(&state, move |conn| {
         let model = build_doc_model(conn, &q)?;
         let html = build_html(&model);
+        Ok(RenderedDocument {
+            html,
+            file_name: model.file_name.clone(),
+            title: model.title.clone(),
+            draft_warning: model.preliminary_warning.is_some() || model.status.as_deref() == Some("draft"),
+        })
+    })
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn render_document_preview(
+    state: State<'_, AppState>,
+    kind: String,
+    inventory_id: Option<i64>,
+    mechanic_id: Option<i64>,
+    include_zero: Option<bool>,
+    only_special: Option<bool>,
+    all_mechanics: Option<bool>,
+) -> Result<RenderedDocument, AppError> {
+    let q = doc_query(kind, inventory_id, mechanic_id, include_zero, only_special, all_mechanics);
+    run_db(&state, move |conn| {
+        let model = build_doc_model(conn, &q)?;
+        let html = build_preview_html(&model);
         Ok(RenderedDocument {
             html,
             file_name: model.file_name.clone(),

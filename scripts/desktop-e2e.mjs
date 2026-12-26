@@ -39,7 +39,7 @@ async function findMainTarget(port, timeoutMs = 60000) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/list`);
       const list = await res.json();
-      const main = list.find(t => t.type === 'page' && !t.title?.includes('рендер PDF') && (t.url.includes('tauri') || t.url.includes('localhost') || t.url.includes('index.html')));
+      const main = list.find(t => t.type === 'page' && t.title && t.title !== 'about:blank' && !t.title?.includes('рендер PDF') && (t.url.includes('tauri') || t.url.includes('localhost') || t.url.includes('index.html')));
       if (main) return main;
     } catch {}
     await sleep(300);
@@ -51,6 +51,7 @@ class Cdp {
   constructor(wsUrl) {
     this.id = 1;
     this.pending = new Map();
+    this.onEvent = null;
     this.ws = new WebSocket(wsUrl);
     this.ready = new Promise((resolve, reject) => {
       this.ws.addEventListener('open', () => resolve());
@@ -58,6 +59,7 @@ class Cdp {
     });
     this.ws.addEventListener('message', ev => {
       const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8'));
+      if (msg.method && this.onEvent) this.onEvent(msg);
       if (msg.id && this.pending.has(msg.id)) {
         const { resolve, reject } = this.pending.get(msg.id);
         this.pending.delete(msg.id);
@@ -110,6 +112,71 @@ async function mustFail(promise, code) {
   return r.__error;
 }
 function assert(cond, msg) { if (!cond) throw new Error('ASSERT FAILED: ' + msg); }
+
+const WIN_HELPER_PY = `
+import ctypes, sys, json
+u = ctypes.windll.user32
+W = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+mode = sys.argv[1]
+out = []
+def cb(h, l):
+    if u.IsWindowVisible(h):
+        t = ctypes.create_unicode_buffer(512); u.GetWindowTextW(h, t, 512)
+        c = ctypes.create_unicode_buffer(64); u.GetClassNameW(h, c, 64)
+        cls, title = c.value, t.value
+        if mode == 'list':
+            out.append(cls + '|' + title)
+        elif mode == 'closePrint' and cls == '#32770' and title in ('\\u041f\\u0435\\u0447\\u0430\\u0442\\u044c', 'Print'):
+            u.PostMessageW(h, 0x0010, 0, 0)
+            out.append(cls + '|' + title)
+    return True
+u.EnumWindows(W(cb), 0)
+print(json.dumps(out))
+`;
+
+function runWinHelper(mode) {
+  const out = execFileSync('python', ['-c', WIN_HELPER_PY, mode], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  return out ? JSON.parse(out) : [];
+}
+
+async function listPrintPages() {
+  try {
+    const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+    return list.filter(t => t.type === 'page' && decodeURIComponent(t.url || '').includes('/print-'));
+  } catch { return []; }
+}
+
+async function listPdfPages() {
+  try {
+    const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+    return list.filter(t => t.type === 'page' && /\/pdf-[^/]+\.html/.test(decodeURIComponent(t.url || '')));
+  } catch { return []; }
+}
+
+async function pdfRendererPresent() {
+  if ((await listPdfPages()).length > 0) return true;
+  return runWinHelper('list').some(l => l.includes('рендер PDF'));
+}
+
+function closeSystemPrintDialogs() {
+  runWinHelper('closePrint');
+}
+
+async function waitPrintClean(timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  const tmpDir = path.join(DATA_DIR, 'tmp');
+  while (Date.now() < deadline) {
+    const pages = await listPrintPages();
+    const tmpPrintFiles = fs.existsSync(tmpDir) ? fs.readdirSync(tmpDir).filter(f => f.startsWith('print-') && f.endsWith('.html')) : [];
+    if (pages.length === 0 && tmpPrintFiles.length === 0) {
+      await sleep(500);
+      const stillPages = await listPrintPages();
+      if (stillPages.length === 0) return;
+    }
+    await sleep(400);
+  }
+  throw new Error('print-view не очищен вовремя: pages=' + (await listPrintPages()).length);
+}
 
 async function run() {
   log('Starting desktop ProfInst (1st launch, clean data dir)...');
@@ -287,7 +354,7 @@ async function run() {
     const pdfPaths = [];
     for (const e of exports) {
       const htmlRes = await mustOk(cdp.invoke('render_document_html', { kind: e.kind, inventoryId: e.inventoryId || null }), 'html');
-      assert(htmlRes.html.includes('Manrope') && htmlRes.html.includes('Подписи'), 'HTML предпросмотра содержит форму и подписи');
+      assert(htmlRes.html.includes('Manrope') && htmlRes.html.includes('Подписи'), 'PDF HTML содержит форму и подписи');
       const targetPath = path.join(cyrDir, e.file);
       const t0 = Date.now();
       const out = await mustOk(cdp.invoke('export_document_pdf', { kind: e.kind, inventoryId: e.inventoryId || null, targetPath }), 'pdf export');
@@ -295,20 +362,190 @@ async function run() {
       const buf = fs.readFileSync(out.path);
       assert(buf.subarray(0, 5).toString() === '%PDF-', 'валидный заголовок PDF');
       assert(dt < 5000, `PDF формировался дольше 5 с (${dt} мс)`);
+      await sleep(300);
+      assert(!(await pdfRendererPresent()), 'после export_document_pdf нет pdf-renderer ни в окнах, ни в CDP page targets');
       pdfPaths.push(out.path);
-      log(`PDF exported in ${dt} ms -> ${path.basename(out.path)} (${buf.length} bytes)`);
+      log(`PDF exported in ${dt} ms -> ${path.basename(out.path)} (${buf.length} bytes), renderer cleaned`);
     }
-    // UI предпросмотр в разделе Документы на реальном desktop
+
+    // Повторный экспорт по тому же пути после уничтожения renderer и пути с кириллицей
+    const repeatPath = path.join(cyrDir, 'Повторный_экспорт_тот_же_файл.pdf');
+    const repeatTimes = [];
+    for (let i = 0; i < 2; i++) {
+      const t0 = Date.now();
+      await mustOk(cdp.invoke('export_document_pdf', { kind: 'tool_statement', inventoryId: null, targetPath: repeatPath }), 'repeat pdf');
+      repeatTimes.push(Date.now() - t0);
+      assert(fs.readFileSync(repeatPath).subarray(0, 5).toString() === '%PDF-', 'повторный PDF валиден');
+      assert(!(await pdfRendererPresent()), 'pdf-renderer очищен и после повторного экспорта');
+    }
+    assert(repeatTimes.every(ms => ms < 5000), 'повторные PDF укладываются в 5 с');
+
+    // Два параллельных экспорта сериализуются и не смешивают HTML
+    const parA = path.join(cyrDir, 'Параллельная_ведомость.pdf');
+    const parB = path.join(cyrDir, 'Параллельный_акт.pdf');
+    const soloA = fs.statSync(pdfPaths[0]).size;
+    const soloB = fs.statSync(pdfPaths[1]).size;
+    const [parRes1, parRes2] = await Promise.all([
+      cdp.invoke('export_document_pdf', { kind: 'inventory_statement', inventoryId: inv.id, targetPath: parA }),
+      cdp.invoke('export_document_pdf', { kind: 'tool_statement', inventoryId: null, targetPath: parB }),
+    ]);
+    assert(!parRes1?.__error && !parRes2?.__error, `параллельные PDF должны оба успешно создаться: ${JSON.stringify([parRes1, parRes2])}`);
+    assert(fs.statSync(parA).size === soloB && fs.statSync(parB).size === soloA, 'параллельные PDF содержат именно свои шаблоны (размеры совпадают с одиночными)');
+    assert(!(await pdfRendererPresent()), 'pdf-renderer очищен после параллельных экспортов');
+    results.parallelPdf = true;
+    results.pdfLifecycle = { repeatTimesMs: repeatTimes };
+
+    // Ошибка записи конечного файла: окно также должно быть закрыто
+    const lockedDir = path.join(cyrDir, 'Заблокированный_путь.pdf');
+    fs.mkdirSync(lockedDir, { recursive: true });
+    await mustFail(cdp.invoke('export_document_pdf', { kind: 'tool_statement', inventoryId: null, targetPath: lockedDir }), null);
+    assert(!(await pdfRendererPresent()), 'pdf-renderer очищен при ошибке записи итогового PDF');
+    fs.rmSync(lockedDir, { recursive: true, force: true });
+    log('OK: PDF lifecycle — повтор, кириллица, параллельные запросы, ошибка записи, очистка окна');
+
+    // UI предпросмотр в разделе Документы + безопасность sandbox/CSP
     const docUi = await cdp.evalJs(`(async () => {
       await window.__profinstApp.navigate('documents', { kind: 'inventory_statement', inventoryId: ${inv.id} });
       await new Promise(r => setTimeout(r, 900));
       const f = document.querySelector('#docPreviewFrame');
-      return { kindActive: document.querySelector('#docPickerGrid .doc-card.active')?.dataset.docKind, len: (f?.srcdoc || '').length };
+      const doc = f?.contentDocument;
+      const csp = doc?.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '';
+      return {
+        kindActive: document.querySelector('#docPickerGrid .doc-card.active')?.dataset.docKind,
+        invVal: document.querySelector('#p02Inv')?.value,
+        len: (f?.srcdoc || '').length,
+        sandbox: f?.getAttribute('sandbox'),
+        hasDoc: Boolean(doc?.querySelector('main.doc')),
+        scriptsCount: doc ? doc.scripts.length : -1,
+        csp,
+        fontLoaded: doc ? doc.fonts.check('400 8.4pt Manrope') : false,
+      };
     })()`);
-    assert(docUi.kindActive === 'inventory_statement' && docUi.len > 20000, 'живой предпросмотр в iframe получил HTML от Rust');
-    await sleep(500);
+    assert(docUi.kindActive === 'inventory_statement' && docUi.len > 20000 && docUi.hasDoc, 'живой предпросмотр в iframe получил HTML от Rust');
+    assert(docUi.sandbox === 'allow-same-origin' && !docUi.sandbox.includes('allow-scripts'), 'sandbox предпросмотра same-origin без скриптов');
+    assert(docUi.csp.includes("script-src 'none'") && docUi.csp.includes("default-src 'none'"), 'экранный предпросмотр имеет строгий CSP');
+    assert(docUi.scriptsCount === 0 && docUi.fontLoaded, 'в предпросмотре нет скриптов, шрифт Manrope загружен');
+    await sleep(400);
     const shotDoc = await cdp.send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(OUT_DIR, 'desktop-documents-real.png'), Buffer.from(shotDoc.data, 'base64'));
+
+    // Уход из раздела очищает предпросмотр, повторный вход восстанавливает документ и параметры
+    const leaveCheck = await cdp.evalJs(`(async () => {
+      await window.__profinstApp.navigate('home');
+      const f = document.querySelector('#docPreviewFrame');
+      const afterLeave = { srcdocLen: (f.srcdoc || '').length, src: f.getAttribute('src'), hasDoc: Boolean(f.contentDocument?.querySelector('main.doc')) };
+      await window.__profinstApp.navigate('documents');
+      await new Promise(r => setTimeout(r, 900));
+      return { afterLeave, reKind: document.querySelector('#docPickerGrid .doc-card.active')?.dataset.docKind, reInv: document.querySelector('#p02Inv')?.value, reLen: f.srcdoc.length };
+    })()`);
+    assert(leaveCheck.afterLeave.srcdocLen === 0 && !leaveCheck.afterLeave.hasDoc, 'после ухода из Документов предпросмотр пуст');
+    assert(leaveCheck.reKind === 'inventory_statement' && Number(leaveCheck.reInv) === inv.id && leaveCheck.reLen > 20000, 'повторный вход восстанавливает предпросмотр и параметры');
+    results.previewLeaveRestore = true;
+
+    // Поздние ответы: реальный IPC-ответ задерживается через CDP Fetch, UI игнорирует его по previewSeq
+    let holdEnabled = false;
+    let staleHeldA = 0;
+    let staleHeldB = 0;
+    let phaseB = false;
+    try {
+      cdp.onEvent = msg => {
+        if (msg.method !== 'Fetch.requestPaused') return;
+        const p = msg.params;
+        const post = p.request.postData || '';
+        if (holdEnabled && p.request.method === 'POST' && post.includes('"onlySpecial":true')) {
+          if (phaseB) staleHeldB++; else staleHeldA++;
+          setTimeout(() => { cdp.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {}); }, 900);
+        } else {
+          cdp.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
+        }
+      };
+      await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*ipc.localhost/render_document_preview*' }] });
+
+      // 1. Поздний ответ приходит после leave()
+      await cdp.evalJs(`(async () => {
+        await window.__profinstApp.navigate('documents', { kind: 'tool_statement' });
+        await new Promise(r => setTimeout(r, 700));
+        const cb = document.querySelector('#p01Special');
+        cb.checked = false; cb.dispatchEvent(new Event('change'));
+        await new Promise(r => setTimeout(r, 500));
+      })()`);
+      holdEnabled = true;
+      await cdp.evalJs(`(() => { const cb = document.querySelector('#p01Special'); cb.checked = true; cb.dispatchEvent(new Event('change')); })()`);
+      await sleep(300);
+      holdEnabled = false;
+      await cdp.evalJs(`window.__profinstApp.navigate('home')`);
+      await sleep(1300);
+      const lateAfterLeave = await cdp.evalJs(`(() => { const f = document.querySelector('#docPreviewFrame'); return { srcdocLen: (f.srcdoc || '').length }; })()`);
+      assert(staleHeldA >= 1, 'Fetch реально задержал IPC-запрос render_document_preview (afterLeave): ' + staleHeldA);
+      assert(lateAfterLeave.srcdocLen === 0, 'поздний ответ не восстановил предпросмотр на скрытой странице');
+
+      // 2. Быстрая смена параметра: поздний ответ старого параметра не перезаписывает новый
+      phaseB = true;
+      const refAll = await mustOk(cdp.invoke('render_document_preview', { kind: 'tool_statement', inventoryId: null, onlySpecial: false, includeZero: false, allMechanics: true }), 'refAll');
+      await cdp.evalJs(`(async () => {
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        await window.__profinstApp.navigate('documents', { kind: 'tool_statement' });
+        await sleep(600);
+        const cb = document.querySelector('#p01Special');
+        cb.checked = false; cb.dispatchEvent(new Event('change'));
+        await sleep(450);
+      })()`);
+      holdEnabled = true;
+      await cdp.evalJs(`(async () => {
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const cb = document.querySelector('#p01Special');
+        cb.checked = true; cb.dispatchEvent(new Event('change'));
+        await sleep(300);
+        cb.checked = false; cb.dispatchEvent(new Event('change'));
+      })()`);
+      holdEnabled = false;
+      await sleep(1200);
+      const htmlAfterSwitch = await cdp.evalJs(`document.querySelector('#docPreviewFrame').srcdoc || ''`);
+      assert(staleHeldB >= 1, 'Fetch задержал IPC-запрос render_document_preview (switch): ' + staleHeldB);
+      assert(htmlAfterSwitch === refAll.html, `при быстрой смене параметров показан только последний ответ (ожидается эталон onlySpecial:false, длины ${htmlAfterSwitch.length} vs ${refAll.html.length})`);
+    } finally {
+      cdp.onEvent = null;
+      await cdp.send('Fetch.disable').catch(() => {});
+    }
+    results.previewStaleGuard = true;
+    log('OK: предпросмотр — leave очищает DOM, enter восстанавливает, поздние ответы игнорируются, CSP/sandbox безопасны');
+
+    // Жизненный цикл print-view и сброс PrintState: открытие диалога, повторный клик, отмена, повторная печать
+    if (process.env.SKIP_PRINT_E2E !== '1') {
+      await cdp.evalJs(`window.__profinstApp.navigate('documents', { kind: 'tool_statement' })`);
+      await sleep(700);
+      await mustOk(cdp.invoke('print_document', { kind: 'tool_statement', inventoryId: null }), 'print 1 open');
+      let printPages = [];
+      for (let i = 0; i < 25; i++) {
+        printPages = await listPrintPages();
+        if (printPages.length >= 1) break;
+        await sleep(300);
+      }
+      assert(printPages.length === 1, 'окно печати print-view открылось');
+      await sleep(1200);
+      const firstPrintUrl = printPages[0].url;
+
+      const dupPrint = await cdp.invoke('print_document', { kind: 'tool_statement', inventoryId: null });
+      assert(dupPrint?.__error && /Диалог печати уже открыт/.test(dupPrint.__error.message || ''), 'повторный запрос во время печати вернул понятное сообщение');
+      await sleep(500);
+      const afterDupPages = await listPrintPages();
+      assert(afterDupPages.length === 1 && afterDupPages[0].url === firstPrintUrl, 'повторный клик не навигировал активный print-view');
+
+      closeSystemPrintDialogs();
+      await waitPrintClean(15000);
+
+      // Повторная печать после отмены: успех доказывает, что PrintState.active сброшен
+      await mustOk(cdp.invoke('print_document', { kind: 'tool_statement', inventoryId: null }), 'print 2 after cancel (PrintState reset)');
+      await sleep(1500);
+      assert((await listPrintPages()).length === 1, 'повторная печать после отмены открыла новый print-view');
+      closeSystemPrintDialogs();
+      await waitPrintClean(15000);
+
+      await cdp.evalJs(`window.__profinstApp.navigate('home')`);
+      results.printLifecycle = { duplicateBlocked: true, afterprintCleanup: true, printStateResetVerifiedByReprint: true };
+      log('OK: печать — повторный клик во время диалога, afterprint-очистка после отмены, сброс PrintState (повторная печать)');
+    }
+
     results.pdfExports = pdfPaths;
     results.restartPersistence = true;
     results.criteriaBackendChecked = true;
